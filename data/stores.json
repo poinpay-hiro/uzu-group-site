@@ -4,7 +4,7 @@
     "name": "うず食堂",
     "type": "Restaurant",
     "address": "東京都墨田区文花2-10-2",
-    "addressEn": "2-10-2-101 Bunka, Sumida-ku, Tokyo",
+    "addressEn": "2-10-2 Bunka, Sumida-ku, Tokyo",
     "openingHours": {
       "weekly": [
         { "days": ["Mo", "We", "Th", "Fr"], "opens": "17:00", "closes": "01:00" },
