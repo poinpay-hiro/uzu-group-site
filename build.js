@@ -10,6 +10,8 @@ const DATA = path.join(ROOT, "data");
 const ASSETS = path.join(ROOT, "assets");
 const DIST = path.join(ROOT, "dist");
 
+const H = require("./lib/hours");
+
 const readJSON = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), "utf8"));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fail = (msg) => { console.error(`✗ build 中止: ${msg}`); process.exit(1); };
@@ -48,7 +50,8 @@ function splitAddress(a) {
 }
 
 const site = readJSON("site.json");
-for (const k of ["title", "description", "heading", "lead", "company"]) if (!site[k]) fail(`site.json の ${k} が空です`);
+for (const k of ["title", "description", "heading", "lead", "company", "baseUrl"]) if (!site[k]) fail(`site.json の ${k} が空です`);
+if (!/^https:\/\/[^/]+$/.test(site.baseUrl)) fail("site.json の baseUrl は https://ホスト名（末尾 / なし）");
 
 const STORE_TYPES = ["Restaurant", "CafeOrCoffeeShop"];
 const seen = new Set();
@@ -57,12 +60,22 @@ const stores = readJSON("stores.json").map((s, i) => {
   if (!/^[a-z0-9-]+$/.test(s.id || "")) fail(`${where} の id が不正です`);
   if (seen.has(s.id)) fail(`${where} の id「${s.id}」が重複しています`);
   seen.add(s.id);
-  for (const k of ["name", "address", "closed", "phone", "mapUrl"]) if (!s[k]) fail(`${where}（${s.id}）の ${k} が空です`);
+  for (const k of ["name", "address", "phone", "mapUrl"]) if (!s[k]) fail(`${where}（${s.id}）の ${k} が空です`);
   if (!STORE_TYPES.includes(s.type)) fail(`${where}（${s.id}）の type は ${STORE_TYPES.join(" / ")} のどれか`);
-  if (!Array.isArray(s.hours) || !s.hours.length || s.hours.some((h) => !h)) fail(`${where}（${s.id}）の hours は空でない文字列の配列`);
+  // 営業時間は「文字列の hours＋closed」か「構造化の openingHours」のどちらか一方（openingHours なら日本語表記は lib/hours.js が作る）
+  let hours = s.hours, closed = s.closed;
+  if (s.openingHours) {
+    if (s.hours || s.closed) fail(`${where}（${s.id}）は openingHours と hours/closed を両方持てません（二重管理になる）`);
+    const err = H.validate(s.openingHours);
+    if (err) fail(`${where}（${s.id}）: ${err}`);
+    hours = H.jaLines(s.openingHours);
+    closed = H.jaClosed(s.openingHours);
+  }
+  if (!Array.isArray(hours) || !hours.length || hours.some((h) => !h)) fail(`${where}（${s.id}）の hours は空でない文字列の配列`);
+  if (!closed) fail(`${where}（${s.id}）の closed が空です`);
   if (!/^0\d{1,4}-\d{1,4}-\d{4}$/.test(s.phone)) fail(`${where}（${s.id}）の phone は 080-1234-5678 の形`);
   if (!s.mapUrl.startsWith("https://www.google.com/maps/")) fail(`${where}（${s.id}）の mapUrl は https://www.google.com/maps/ で始まる`);
-  const out = { ...s, tel: tel81(s.phone) };
+  const out = { ...s, hours, closed, tel: tel81(s.phone) };
   for (const key of ["photo", "logo"]) {
     if (!s[key]) continue;
     const file = path.join(ASSETS, "stores", s.id, s[key].file || "");
@@ -72,6 +85,146 @@ const stores = readJSON("stores.json").map((s, i) => {
   }
   return out;
 });
+
+// ---- 英語ページ（data/pages-en.json・2026-11-26 ops id=49）----
+// 文言は azuma-terrace の /en/uzu-shokudo（コミット 459f1d1 時点）と同一。住所(英)・営業時間・電話・地図は stores.json から出す（二重に持たない）。
+// azuma-terrace 側との違い: 検索に出す（noindex なし）・canonical は自分自身・計測は map_click/phone_click＋store＋position。
+const pagesEn = readJSON("pages-en.json").map((p, i) => {
+  const where = `pages-en.json[${i}]`;
+  if (!/^en\/[a-z0-9-]+$/.test(p.path || "")) fail(`${where} の path は en/xxx の形`);
+  const store = stores.find((s) => s.id === p.storeId);
+  if (!store) fail(`${where} の storeId が stores.json にありません: ${p.storeId}`);
+  if (!store.openingHours) fail(`${where}: 店 ${store.id} に openingHours（構造化の営業時間）がありません`);
+  if (!store.addressEn) fail(`${where}: 店 ${store.id} に addressEn がありません`);
+  for (const k of ["title", "description", "name", "tagline", "orderNote", "nearStation"]) if (!p[k]) fail(`${where} の ${k} が空です`);
+  if (!p.jaLink || !p.jaLink.label || p.jaLink.url !== "/") fail(`${where} の jaLink は label と url "/"（日本語トップ）が必要です`);
+  if (!p.storeLink || !p.storeLink.label) fail(`${where} の storeLink.label（トップ側の英語リンク文言）が空です`);
+  const placeId = (store.mapUrl.match(/[?&]query_place_id=([^&]+)/) || [])[1];
+  if (!placeId) fail(`${where}: stores.json の mapUrl に query_place_id がありません（道順ボタンを組み立てられない）`);
+  const img = (file) => {
+    const abs = path.join(ASSETS, "stores", store.id, file || "");
+    if (!file || !fs.existsSync(abs)) fail(`${where} の画像がありません: assets/stores/${store.id}/${file}`);
+    return { src: `/assets/stores/${store.id}/${file}`, ...readImageSize(abs) };
+  };
+  const dishes = (list, key) => {
+    if (!Array.isArray(list) || !list.length) fail(`${where} の ${key} は空でない配列`);
+    return list.map((d) => { if (!d.name) fail(`${where} の ${key} に name の無い料理があります`); return { ...d, img: img(d.image) }; });
+  };
+  return {
+    ...p,
+    store,
+    url: `${site.baseUrl}/${p.path}`,
+    file: `${p.path}.html`,
+    logoImg: p.logo ? img(p.logo) : null,
+    exteriorImg: p.exterior ? img(p.exterior.image) : null,
+    mainDishes: dishes(p.mainDishes, "mainDishes"),
+    moreDishes: dishes(p.moreDishes, "moreDishes"),
+    directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${p.name.split(" ").map(encodeURIComponent).join("+")}&destination_place_id=${placeId}`,
+  };
+});
+const enPageOf = (storeId) => pagesEn.find((p) => p.storeId === storeId);
+
+function pageEn(p) {
+  const s = p.store;
+  const telText = `+81 ${s.phone.slice(1)}`; // 表示: +81 80-7600-0703
+  const figure = (d, cls) => `<figure class="${cls}"><img src="${esc(d.img.src)}" width="${d.img.width}" height="${d.img.height}" alt="${esc(d.name)}${d.note ? ` (${esc(d.note)})` : ""}"${cls === "dish big" ? "" : ' loading="lazy"'}><figcaption><b>${esc(d.name)}</b>${d.note ? `<span>${esc(d.note)}</span>` : ""}</figcaption></figure>`;
+  const dirBtn = (pos) => `<a class="dir" href="${esc(p.directionsUrl)}" target="_blank" rel="noopener" data-ev="map_click" data-store="${esc(s.id)}" data-pos="${pos}">Get directions on Google Maps</a>`;
+  const ogImage = `${site.baseUrl}${p.mainDishes[0].img.src}`;
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    name: p.name,
+    alternateName: s.name,
+    url: p.url,
+    image: ogImage,
+    address: { "@type": "PostalAddress", streetAddress: s.addressEn, addressCountry: "JP" },
+    telephone: s.tel,
+    openingHoursSpecification: H.schemaSpec(s.openingHours),
+    hasMap: s.mapUrl,
+  };
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}">
+<link rel="canonical" href="${esc(p.url)}">
+<meta property="og:title" content="${esc(p.title)}">
+<meta property="og:description" content="${esc(p.description)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(p.url)}">
+<meta property="og:image" content="${esc(ogImage)}">
+<meta name="twitter:card" content="summary">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f2;color:#2a2622;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:540px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:2rem;line-height:1.15;margin:4px 0 6px;letter-spacing:.01em}
+h2{font-size:1.15rem;margin:26px 0 10px}
+.logo{display:block;width:180px;max-width:100%;height:auto;margin:0 0 10px}
+.lang{float:right;display:inline-block;min-width:44px;min-height:44px;padding:10px 12px;margin:-10px -12px 0 8px;font-size:.9rem;line-height:24px;text-align:center;color:#5c544b}
+.tag{margin:0 0 14px;color:#5c544b}
+.dir{display:block;text-align:center;background:#1f6f43;color:#fff;text-decoration:none;font-weight:700;font-size:1.1rem;padding:15px 12px;border-radius:12px;margin:14px 0}
+.dir:active{background:#185a36}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:10px;background:#eee6da}
+.dish img{aspect-ratio:1/1;object-fit:cover}
+.dish.big{grid-column:1/-1;max-width:500px}
+figcaption{font-size:.95rem;margin-top:5px;line-height:1.3}
+figcaption span{display:block;font-size:.82rem;color:#5c544b}
+.grid3 figcaption{font-size:.85rem}
+.hours{border-collapse:collapse;width:100%}
+.hours th,.hours td{text-align:left;padding:6px 0;border-bottom:1px solid #e4ddd2;vertical-align:top}
+.hours th{font-weight:600;width:42%}
+.qr{background:#fff;border:1px solid #e4ddd2;border-radius:10px;padding:10px 12px;margin:16px 0 0;font-weight:600}
+.find{display:flex;gap:14px;align-items:flex-start}
+.find figure{flex:0 0 42%;max-width:240px}
+.find figcaption{font-size:.82rem;color:#5c544b}
+.find p{margin:0 0 8px}
+.tel{font-weight:700;font-size:1.1rem;color:#1f6f43}
+</style>
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<main>
+  <a class="lang" href="${esc(p.jaLink.url)}" lang="ja" hreflang="ja" data-ev="ja_link_click" data-store="${esc(s.id)}" data-pos="en-top">${esc(p.jaLink.label)}</a>
+  ${p.logoImg ? `<img class="logo" src="${esc(p.logoImg.src)}" width="${p.logoImg.width}" height="${p.logoImg.height}" alt="${esc(p.name)} logo">` : ""}
+  <h1>${esc(p.name)}</h1>
+  <p class="tag">${esc(p.tagline)}</p>
+  ${dirBtn("en-top")}
+  <div class="grid">
+    ${p.mainDishes.map((d, i) => figure(d, i === 0 ? "dish big" : "dish")).join("\n    ")}
+  </div>
+  <h2>More on the menu</h2>
+  <div class="grid3">
+    ${p.moreDishes.map((d) => figure(d, "dish")).join("\n    ")}
+  </div>
+  <h2>Hours</h2>
+  <table class="hours">
+    ${H.enRows(s.openingHours).map((h) => `<tr><th>${esc(h.days)}</th><td>${esc(h.time)}</td></tr>`).join("\n    ")}
+  </table>
+  <p class="qr">${esc(p.orderNote)}</p>
+  <h2>Find us</h2>
+  <div class="find">
+    ${p.exteriorImg ? `<figure><img src="${esc(p.exteriorImg.src)}" width="${p.exteriorImg.width}" height="${p.exteriorImg.height}" loading="lazy" alt="Entrance of ${esc(p.name)} with white UZU curtains"><figcaption>${esc(p.exterior.caption)}</figcaption></figure>` : ""}
+    <div>
+      <p>${esc(s.addressEn)}</p>
+      <p>${esc(p.nearStation)}${p.trainAccess ? `<br>${esc(p.trainAccess)}` : ""}</p>
+      <p><a class="tel" href="tel:${esc(s.tel)}" data-ev="phone_click" data-store="${esc(s.id)}" data-pos="en-find">${esc(telText)}</a></p>
+    </div>
+  </div>
+  ${dirBtn("en-bottom")}
+</main>
+<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-ev]");if(a)window.va("event",{name:a.getAttribute("data-ev"),data:{store:a.getAttribute("data-store"),position:a.getAttribute("data-pos")}})});</script>
+</body>
+</html>
+`;
+}
 
 // ---- JSON-LD（事実のみ：店名・住所・電話・地図） ----
 const jsonLd = {
@@ -95,9 +248,11 @@ function storeHtml(s) {
   const photo = s.photo ? `\n    <img class="photo" src="${esc(s.photo.src)}" width="${s.photo.width}" height="${s.photo.height}" alt="${esc(s.photo.alt)}" loading="lazy">` : "";
   const lead = s.lead ? `\n    <p class="lead">${esc(s.lead)}</p>` : "";
   const note = s.hoursNote ? `<br><span class="note">※${esc(s.hoursNote)}</span>` : "";
+  const en = enPageOf(s.id);
+  const enLink = en ? `\n      <a class="lang-en" href="/${esc(en.path)}" lang="en" hreflang="en" data-ev="en_link_click" data-store="${esc(s.id)}">${esc(en.storeLink.label)}</a>` : "";
   return `
   <article class="store" id="${esc(s.id)}">
-    <header>${logo}
+    <header>${enLink}${logo}
       <h2>${esc(s.name)}</h2>
     </header>${photo}${lead}
     <dl>
@@ -131,6 +286,7 @@ dd{margin:0;overflow-wrap:anywhere}
 a{color:#111}
 .map-btn{display:block;text-align:center;padding:12px 16px;background:#111;color:#fff;text-decoration:none;border-radius:6px;font-weight:700}
 .map-btn:focus-visible,a:focus-visible{outline:3px solid #888;outline-offset:2px}
+.lang-en{float:right;display:inline-block;min-width:44px;min-height:44px;padding:10px 12px;margin:-10px -12px 0 8px;font-size:.9rem;line-height:24px;text-align:center;color:#444}
 .site-foot{padding:24px 0 40px;font-size:.9rem;color:#444}
 @media (min-width:600px){.map-btn{display:inline-block}}
 `.trim();
@@ -170,5 +326,17 @@ const html = `<!doctype html>
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, "index.html"), html);
+for (const p of pagesEn) {
+  fs.mkdirSync(path.dirname(path.join(DIST, p.file)), { recursive: true });
+  fs.writeFileSync(path.join(DIST, p.file), pageEn(p));
+}
+// sitemap.xml（トップ＋英語ページ）と robots.txt（全許可＋sitemap の場所）
+const urls = [`${site.baseUrl}/`, ...pagesEn.map((p) => p.url)];
+fs.writeFileSync(path.join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url><loc>${esc(u)}</loc></url>`).join("\n")}
+</urlset>
+`);
+fs.writeFileSync(path.join(DIST, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${site.baseUrl}/sitemap.xml\n`);
 fs.cpSync(ASSETS, path.join(DIST, "assets"), { recursive: true, filter: (src) => path.basename(src) !== ".DS_Store" });
-console.log(`✓ build 完了: dist/index.html（${stores.length}店）`);
+console.log(`✓ build 完了: dist/index.html（${stores.length}店）・英語 ${pagesEn.map((p) => p.file).join(", ")}・sitemap.xml・robots.txt`);

@@ -4,9 +4,15 @@
     "name": "うず食堂",
     "type": "Restaurant",
     "address": "東京都墨田区文花2-10-2",
-    "hours": ["月・水・木・金 17:00〜翌1:00", "土・日 16:00〜翌1:00"],
+    "addressEn": "2-10-2-101 Bunka, Sumida-ku, Tokyo",
+    "openingHours": {
+      "weekly": [
+        { "days": ["Mo", "We", "Th", "Fr"], "opens": "17:00", "closes": "01:00" },
+        { "days": ["Sa", "Su"], "opens": "16:00", "closes": "01:00" }
+      ],
+      "closed": ["Tu"]
+    },
     "hoursNote": null,
-    "closed": "火曜",
     "phone": "080-7600-0703",
     "mapUrl": "https://www.google.com/maps/search/?api=1&query=%E3%81%86%E3%81%9A%E9%A3%9F%E5%A0%82&query_place_id=ChIJo7DLaJGJGGARmOR5xWC84b4",
     "photo": { "file": "exterior.jpg", "alt": "うず食堂の外観" },

@@ -3,5 +3,6 @@
   "description": "UZUグループ（UZU株式会社）の公式サイト。東京都墨田区の「うず食堂」（小村井）、「UZU本店 錦糸町店」、「かめぱんCafe」（向島）の住所・営業時間・定休日・電話番号・地図をまとめています。",
   "heading": "UZU GROUP",
   "lead": "墨田区で、食堂・レストラン・カフェを営んでいます。",
-  "company": "UZU株式会社"
+  "company": "UZU株式会社",
+  "baseUrl": "https://www.uzu-group.com"
 }

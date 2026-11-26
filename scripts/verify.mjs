@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -14,8 +15,11 @@ const readJSON = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "data", f), "
 const escHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const tel81 = (p) => "+81" + p.replace(/-/g, "").slice(1);
 
+const H = createRequire(import.meta.url)("../lib/hours.js");
 const site = readJSON("site.json");
-const stores = readJSON("stores.json");
+// 営業時間・定休日は openingHours（構造化）があればそこから日本語表記を作る（build.js と同じ lib/hours.js・2026-11-26 ops id=49）
+const stores = readJSON("stores.json").map((s) => s.openingHours ? { ...s, hours: H.jaLines(s.openingHours), closed: H.jaClosed(s.openingHours) } : s);
+const pagesEn = readJSON("pages-en.json");
 const INDEX = path.join(DIST, "index.html");
 const html = fs.existsSync(INDEX) ? fs.readFileSync(INDEX, "utf8") : "";
 
@@ -84,10 +88,13 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
 // ============ 11. 内部参照の実在（計測タグのパス1本のみ除外）＋ 画像の実寸・サイズ ============
 {
   const VERCEL_INSIGHTS = "/_vercel/insights/script.js";
-  const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1])
+  const allHtml = [html, ...pagesEn.map((p) => { const f = path.join(DIST, `${p.path}.html`); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : ""; })].join("\n");
+  const refs = [...new Set([...allHtml.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]))]
     .filter((r) => !/^(https?:|tel:|mailto:|#|data:)/.test(r) && r !== VERCEL_INSIGHTS);
-  const broken = refs.filter((r) => !fs.existsSync(path.join(DIST, r.replace(/^\//, "").split(/[?#]/)[0])));
-  check("11. 内部リンク・画像の実在", broken.length === 0, broken.length ? `無し: ${broken.join(", ")}` : `${refs.length}件すべて実在`);
+  // cleanUrls: "/" → index.html、"/en/xxx" → en/xxx.html
+  const resolve = (r) => { const p = r.replace(/^\//, "").split(/[?#]/)[0]; return p === "" ? "index.html" : path.extname(p) ? p : `${p}.html`; };
+  const broken = refs.filter((r) => !fs.existsSync(path.join(DIST, resolve(r))));
+  check("11. 内部リンク・画像の実在(全ページ)", broken.length === 0, broken.length ? `無し: ${broken.join(", ")}` : `${refs.length}件すべて実在`);
 
   const big = [];
   for (const r of refs.filter((x) => /\.(jpe?g|png|webp|gif)$/i.test(x))) {
@@ -103,6 +110,115 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
   const stub = html.includes("window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}");
   const click = /window\.va\("event",\{name:a\.getAttribute\("data-ev"\),data:\{store:a\.getAttribute\("data-store"\)\}\}\)/.test(html);
   check("13. 計測タグ＋クリック計測(map_click/phone_click・store)", tag && stub && click, `tag=${tag} queue=${stub} click=${click}`);
+}
+
+// ============ 16〜24. 英語ページ（data/pages-en.json・2026-11-26 ops id=49 で追加）============
+// 追加の理由: 英語ページ新設に伴い、検索設定・言語リンク・事実の一致・計測・azuma-terrace 側との文言一致を検品する（検品の強化のみ）。
+{
+  const AZUMA = path.resolve(ROOT, "..", "azuma-terrace"); // 照合先（読むだけ。無い環境＝Vercel では WARN）
+  for (const p of pagesEn) {
+    const tag = `[${p.path}]`;
+    const file = path.join(DIST, `${p.path}.html`);
+    const en = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    const s = stores.find((x) => x.id === p.storeId);
+    const raw = readJSON("stores.json").find((x) => x.id === p.storeId) || {};
+    const url = `${site.baseUrl}/${p.path}`;
+    check(`16. 英語ページ生成 ${tag}`, en.length > 0 && !!s && !!raw.openingHours, en ? `${en.length} bytes` : "無し");
+
+    const title = (en.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
+    const desc = (en.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
+    const langOk = /<html lang="en">/.test(en), vpOk = /<meta name="viewport" content="width=device-width/.test(en);
+    check(`17. lang=en・viewport・title・description ${tag}`, langOk && vpOk && title === escHtml(p.title) && desc === escHtml(p.description) && desc.length > 0,
+      `lang=${langOk} viewport=${vpOk} title一致=${title === escHtml(p.title)} desc=${desc.length}文字`);
+
+    const noindex = /<meta[^>]+name="(robots|googlebot)"[^>]*noindex/i.test(en);
+    const canon = [...en.matchAll(/<link rel="canonical" href="([^"]*)">/g)].map((m) => m[1]);
+    check(`18. noindex 無し・canonical が自分自身 ${tag}`, !noindex && canon.length === 1 && canon[0] === url, `noindex=${noindex} canonical=${canon.join(",") || "無し"}`);
+
+    // 言語リンク: 英語→日本語（右上・/・lang=ja・44px）／日本語トップ→英語（その店の欄だけ）
+    const jaLink = en.includes(`<a class="lang" href="/" lang="ja" hreflang="ja" data-ev="ja_link_click" data-store="${s.id}" data-pos="en-top">${escHtml(p.jaLink.label)}</a>`);
+    const jaCss = /\.lang\{float:right;[^}]*min-width:44px;min-height:44px/.test(en);
+    const enLinkTag = `<a class="lang-en" href="/${p.path}" lang="en" hreflang="en" data-ev="en_link_click" data-store="${s.id}">${escHtml(p.storeLink.label)}</a>`;
+    const art = (id) => { const i = html.indexOf(`<article class="store" id="${id}">`); return i < 0 ? "" : html.slice(i, html.indexOf("</article>", i)); };
+    const enInStore = art(s.id).includes(enLinkTag);
+    const enElsewhere = stores.filter((x) => x.id !== s.id).filter((x) => art(x.id).includes('class="lang-en"')).map((x) => x.id);
+    const enCount = html.split('class="lang-en"').length - 1;
+    const enCss = /\.lang-en\{float:right;[^}]*min-width:44px;min-height:44px/.test(html);
+    check(`19. 「日本語」「English」リンクと飛び先 ${tag}`, jaLink && jaCss && enInStore && enElsewhere.length === 0 && enCount === 1 && enCss,
+      `日本語→/=${jaLink} 44px=${jaCss} トップ${s.id}欄のEnglish=${enInStore} 他店=${enElsewhere.join(",") || "なし"} 本数=${enCount} 44px=${enCss}`);
+
+    // 営業時間・電話・住所がトップと同じ元（stores.json）から出ている
+    const rows = H.enRows(raw.openingHours || { weekly: [], closed: [] });
+    const rowsOk = rows.every((h) => en.includes(`<tr><th>${escHtml(h.days)}</th><td>${escHtml(h.time)}</td></tr>`)) && (en.match(/<tr>/g) || []).length === rows.length;
+    const topHours = s.hours.every((h) => art(s.id).includes(escHtml(h))) && art(s.id).includes(`<dd>${escHtml(s.closed)}</dd>`);
+    const telOk = en.includes(`<a class="tel" href="tel:${tel81(s.phone)}" data-ev="phone_click" data-store="${s.id}" data-pos="en-find">+81 ${escHtml(s.phone.slice(1))}</a>`);
+    const addrOk = !!raw.addressEn && en.includes(`<p>${escHtml(raw.addressEn)}</p>`) && raw.addressEn.startsWith((s.address.match(/(\d+-\d+-\d+)/) || [])[1] || "∅");
+    check(`20. 営業時間・電話・住所がトップ(stores.json)と一致 ${tag}`, rowsOk && topHours && telOk && addrOk,
+      `英語の時間表=${rowsOk} トップの時間=${topHours} 電話=${telOk} 住所(番地一致)=${addrOk}`);
+
+    // 計測: 道順2本(map_click＋store＋en-top/en-bottom)・電話(phone_click＋store＋en-find)・store と position を送る
+    const placeId = (s.mapUrl.match(/[?&]query_place_id=([^&]+)/) || [])[1];
+    const dirHref = escHtml(`https://www.google.com/maps/dir/?api=1&destination=${p.name.split(" ").map(encodeURIComponent).join("+")}&destination_place_id=${placeId}`);
+    const dirOk = ["en-top", "en-bottom"].every((pos) => en.includes(`href="${dirHref}" target="_blank" rel="noopener" data-ev="map_click" data-store="${s.id}" data-pos="${pos}"`));
+    const sendOk = en.includes('window.va("event",{name:a.getAttribute("data-ev"),data:{store:a.getAttribute("data-store"),position:a.getAttribute("data-pos")}})');
+    const tagOk = en.includes('<script defer src="/_vercel/insights/script.js"></script>') && en.includes("window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}");
+    check(`21. 計測(map_click/phone_click＋store＋position) ${tag}`, dirOk && telOk && sendOk && tagOk, `道順2本=${dirOk} 電話=${telOk} 送信=${sendOk} タグ=${tagOk}`);
+
+    // JSON-LD Restaurant（事実のみ）
+    let ldMsg = "無し", ldOk = false;
+    const ldRaw = (en.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1];
+    if (ldRaw) {
+      try {
+        const j = JSON.parse(ldRaw);
+        const extra = Object.keys(j).filter((k) => !["@context", "@type", "name", "alternateName", "url", "image", "address", "telephone", "openingHoursSpecification", "hasMap"].includes(k));
+        ldOk = j["@context"] === "https://schema.org" && j["@type"] === "Restaurant" && j.url === url && j.telephone === tel81(s.phone)
+          && JSON.stringify(j.openingHoursSpecification) === JSON.stringify(H.schemaSpec(raw.openingHours)) && j.address?.streetAddress === raw.addressEn && extra.length === 0;
+        ldMsg = ldOk ? "Restaurant OK" : `不一致${extra.length ? `（余分: ${extra.join(",")}）` : ""}`;
+      } catch { ldMsg = "パース失敗"; }
+    }
+    check(`22. JSON-LD Restaurant(事実のみ・+81・営業時間) ${tag}`, ldOk, ldMsg);
+
+    // azuma-terrace 側（広告LP）と文言・事実が一致するか（照合先がこのPCにある時だけ。読むだけ）
+    const LJ = path.join(AZUMA, "data", "landings.json"), SJ = path.join(AZUMA, "data", "shops.json");
+    if (!fs.existsSync(LJ) || !fs.existsSync(SJ)) {
+      check(`23. azuma-terrace 側と文言一致 ${tag}`, false, "照合先(../azuma-terrace)が無いため未照合", "WARN");
+    } else {
+      const a = JSON.parse(fs.readFileSync(LJ, "utf8")).find((l) => l.path === p.path);
+      const ashops = JSON.parse(fs.readFileSync(SJ, "utf8"));
+      const ashop = (Array.isArray(ashops) ? ashops : ashops.shops || []).find((x) => x.id === a?.shopId);
+      const diffs = [];
+      if (!a) diffs.push("azuma 側に同じ path が無い");
+      else {
+        for (const k of ["name", "tagline", "orderNote", "nearStation", "trainAccess"]) if (a[k] !== p[k]) diffs.push(k);
+        const dish = (l) => JSON.stringify((l || []).map((d) => [d.name, d.note || null, d.image]));
+        if (dish(a.mainDishes) !== dish(p.mainDishes)) diffs.push("mainDishes");
+        if (dish(a.moreDishes) !== dish(p.moreDishes)) diffs.push("moreDishes");
+        if (a.logo !== p.logo) diffs.push("logo");
+        if (JSON.stringify(a.exterior) !== JSON.stringify(p.exterior)) diffs.push("exterior");
+        if (a.jaLink?.label !== p.jaLink.label) diffs.push("日本語リンク文言");
+        if (a.addressEn !== raw.addressEn) diffs.push("住所(英)");
+        if (JSON.stringify(a.hours) !== JSON.stringify(rows)) diffs.push("営業時間(英)");
+        if (JSON.stringify(a.openingHoursSpecification) !== JSON.stringify(H.schemaSpec(raw.openingHours).map(({ "@type": _, ...o }) => o))) diffs.push("営業時間(構造化)");
+        if (!ashop || ashop.tel !== s.phone) diffs.push("電話");
+        if (escHtml(a.directionsUrl) !== dirHref) diffs.push("道順URL");
+        for (const d of [...(a.mainDishes || []), ...(a.moreDishes || []), ...(a.exterior ? [a.exterior] : []), ...(a.logo ? [{ image: a.logo }] : [])]) {
+          const fa = path.join(AZUMA, "assets", a.imageDir, d.image), fb = path.join(ROOT, "assets", "stores", s.id, d.image);
+          if (!fs.existsSync(fa) || !fs.existsSync(fb) || !fs.readFileSync(fa).equals(fs.readFileSync(fb))) diffs.push(`画像 ${d.image}`);
+        }
+      }
+      check(`23. azuma-terrace 側と文言一致 ${tag}`, diffs.length === 0, diffs.length ? `食い違い: ${diffs.join(", ")}` : "文言・営業時間・電話・住所・道順・画像すべて一致");
+    }
+  }
+
+  // sitemap.xml・robots.txt
+  const sm = path.join(DIST, "sitemap.xml"), rb = path.join(DIST, "robots.txt");
+  const smTxt = fs.existsSync(sm) ? fs.readFileSync(sm, "utf8") : "";
+  const rbTxt = fs.existsSync(rb) ? fs.readFileSync(rb, "utf8") : "";
+  const locs = [...smTxt.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const want = [`${site.baseUrl}/`, ...pagesEn.map((p) => `${site.baseUrl}/${p.path}`)];
+  const smOk = JSON.stringify(locs) === JSON.stringify(want);
+  const rbOk = rbTxt.includes(`Sitemap: ${site.baseUrl}/sitemap.xml`) && !/^\s*Disallow:\s*\/\s*$/im.test(rbTxt);
+  check("24. sitemap.xml(トップ＋英語)・robots.txt", smOk && rbOk, `sitemap=${locs.join(" ") || "無し"} robots=${rbOk}`);
 }
 
 // git 追跡＋ステージング対象

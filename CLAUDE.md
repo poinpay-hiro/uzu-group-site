@@ -7,9 +7,10 @@
 
 ## 0. プロジェクト概要
 
-- **名称**: UZUグループ（UZU株式会社）公式サイト。日本語・1ページ。ドメイン `uzu-group.com`（接続・DNS は司令塔が行う。Code は触らない＝メール〔LINE WORKS〕の設定があるため）。
+- **名称**: UZUグループ（UZU株式会社）公式サイト。~~日本語・1ページ。~~ → 日本語トップ1ページ＋うず食堂の英語ページ `/en/uzu-shokudo`（2026-11-26・ops id=49 で追加）。ドメイン `uzu-group.com`（接続・DNS は司令塔が行う。Code は触らない＝メール〔LINE WORKS〕の設定があるため）。
 - **目的**: Google の店舗情報（うず食堂ほか）の「ウェブサイト」の飛び先。**まずは簡単なページだけ**（オーナー方針 2026-11-25）。
 - **構成**: フレームワーク不使用。`build.js`（Node 標準ライブラリのみ）が `data/site.json`・`data/stores.json` を読み `dist/index.html` を生成し、`assets/` を `dist/assets/` に複製する。`dist/` は `.gitignore` 対象で、Vercel がビルド時に `node build.js` で生成する（`vercel.json`）。
+- **英語ページ**: `data/pages-en.json`（文言・料理写真）＋ `stores.json` の店データ（住所(英) `addressEn`・構造化の営業時間 `openingHours`・電話・地図）から `dist/en/<名前>.html` を生成。営業時間は `lib/hours.js` が `openingHours` から日本語・英語・schema.org の表記を作る（日本語トップと英語ページで二重に持たない）。build は `sitemap.xml`（トップ＋英語ページ）と `robots.txt`（全許可＋sitemap）も出す。
 - **データ**: 店舗は `data/stores.json` に集約（掲載順＝配列の順）。店・写真を足すときはデータと `assets/stores/<店ID>/` だけ直す。電話は表示用文字列（`080-7600-0703` 形式）で持ち、`tel:+81…` は build が組み立てる。データに不備があれば build が止まる（推測で埋めない）。
 - **アセット**: `assets/stores/uzu-shokudo/exterior.jpg`・`logo.png` は azuma-terrace の `assets/uzu-en/` からの複製（2026-11-25）。**ロゴの変形・色変更はしない**。写真は実寸以下で表示し、拡大しない。
 - リポジトリ: GitHub `poinpay-hiro/uzu-group-site`（作成はオーナー）。Vercel は team poinpay。
@@ -17,7 +18,7 @@
 ## 1. 自動検品ループ
 
 - `npm run verify`（= `node build.js && node scripts/verify.mjs`）。判定は PASS / FAIL / WARN。1つでも FAIL なら終了コード1。WARN は push を止めないが report に載せる。
-- 検品項目（全15項目・2026-11-25 時点）:
+- 検品項目（~~全15項目・2026-11-25 時点~~ → 全24項目・2026-11-26 ops id=49 で英語ページの 16〜24 を追加。11 は全ページ対象に拡大）:
   1. `dist/index.html` が生成されている
   2. `<title>` が `site.json` の title と一致
   3. meta description が非空
@@ -33,6 +34,15 @@
   13. Vercel Web Analytics の計測タグと、クリック計測（`map_click` / `phone_click`、data に `store`）
   14. `dist/` と git 追跡・ステージング対象に `*.pdf` / `.env` / `.claude` / `.review-approved` が無く、`dist/`・`node_modules/` が git 追跡されていない
   15. 秘密パターン走査（git 追跡＋ステージング中の中身。出力はファイル名と種類のみ）
+  16. 英語ページが生成されている（`pages-en.json` の各ページ）
+  17. 英語ページの `lang="en"`・viewport・title／description が `pages-en.json` と一致
+  18. 英語ページに noindex が無く、canonical が自分自身（`site.json` の baseUrl ＋ path）
+  19. 英語ページ右上の「日本語」リンク（飛び先 `/`・lang=ja・44px）と、トップの該当店の欄だけにある「English」リンク（1本）
+  20. 英語ページの営業時間・電話・住所(英)が `stores.json`（＝トップと同じ元）と一致し、住所(英)の番地が日本語住所と一致
+  21. 英語ページの計測（道順2本＝`map_click`＋store＋`en-top`/`en-bottom`、電話＝`phone_click`＋store＋`en-find`、store と position を送信）
+  22. 英語ページの JSON-LD（Restaurant・事実のみ・電話 +81・営業時間が `openingHours` と一致）
+  23. azuma-terrace 側の広告LPと文言・営業時間・電話・住所・道順URL・画像が一致（`../azuma-terrace` を読むだけ。無い環境では WARN）
+  24. `sitemap.xml`（トップ＋英語ページ）と `robots.txt`（Sitemap 行あり・全拒否なし）
 - **サイトに変更を加えたら必ず verify を実行。FAIL は自分で直して全PASSまで自走（上限10回）。** docs（`*.md`）だけの変更は省略可（迷ったら実行）。
 - **verify.mjs を変える場合は理由を報告に明記。検品を弱める変更（項目削除・条件緩和）は事前承認必須。**
 
@@ -53,6 +63,13 @@
 - **ページ構成**: 見出し「UZU GROUP」＋ひとこと → 店舗一覧（うず食堂 → UZU本店 錦糸町店 → かめぱんCafe（かめぱん x UZU）の順）→ フッター「UZU株式会社」。
 - **店名「かめぱんCafe（かめぱん x UZU）」はこの表記のまま。**
 - **検索に出す（noindex にしない）。** title は「UZUグループ｜うず食堂・UZU本店・かめぱんCafe」。
-- **載せないもの（勝手に足さない）**: メニュー・値段・Instagram・予約リンク・英語版・他の店（バーガーハウス ウズ・ビフテック）・未確認の説明文。写真・ひとことが無い店は無いまま（後から追加）。
+- **載せないもの（勝手に足さない）**: メニュー・値段・Instagram・予約リンク・~~英語版~~（⚠️訂正 2026-11-26: うず食堂の英語ページだけはオーナー決定で追加＝ops id=49。ほかの英語版は引き続き載せない）・他の店（バーガーハウス ウズ・ビフテック）・未確認の説明文。写真・ひとことが無い店は無いまま（後から追加）。
 - **計測**: Vercel Web Analytics。マップボタン＝`map_click`、電話＝`phone_click`、どちらも data に `store`＝店ID。
 - **azuma-terrace 側は変更しない**（写真・ロゴは複製のみ。`/en/uzu-shokudo` は広告の飛び先なので一切触らない）。
+
+## 5. うず食堂の英語ページ（2026-11-26・ops id=49）
+
+- **うず食堂の英語ページは2か所にある**: azuma-terrace の `/en/uzu-shokudo`（広告の飛び先・noindex・4週間テスト中〜2026-12-23）と、uzu-group-site の `/en/uzu-shokudo`（検索に出す・Google の店舗情報の飛び先になる予定）。**営業時間・文言・写真・電話を変えるときは両方のリポジトリを直す。** 片方だけ直すと verify #23 が FAIL になる（azuma-terrace が同じPCにあるとき）。
+- 文言は azuma-terrace コミット 459f1d1 時点と一字一句同じ。値段・メニュー表・和牛・カレーは足さない。
+- azuma-terrace 側との違い（意図どおり）: noindex なし・canonical は `https://www.uzu-group.com/en/uzu-shokudo`・「日本語」の飛び先は `/`・計測は `map_click`／`phone_click`（data に store と position）・「日本語」＝`ja_link_click`、トップの「English」＝`en_link_click`（どちらも data に store）・JSON-LD の hasMap は stores.json の地図URL。
+- 写真は azuma-terrace の `assets/uzu-en/` から `assets/stores/uzu-shokudo/` へ複製（同一ファイル）。
