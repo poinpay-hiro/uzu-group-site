@@ -221,6 +221,28 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
   check("24. sitemap.xml(トップ＋英語)・robots.txt", smOk && rbOk, `sitemap=${locs.join(" ") || "無し"} robots=${rbOk}`);
 }
 
+// ============ 25〜26. うず食堂「来店ありがとう」ページ（data/thanks-en.json・2026-12-07 オーナー裁定で追加。検品の強化のみ）============
+{
+  const t = readJSON("thanks-en.json");
+  const self = `${t.path}.html`;
+  const file = path.join(DIST, self);
+  const th = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const noindex = /<meta name="robots" content="noindex">/.test(th);
+  const slug = t.path.split("/").pop();
+  const linked = fs.readdirSync(DIST, { recursive: true }).map(String)
+    .filter((f) => /\.(html|xml|txt)$/.test(f) && f !== self && fs.readFileSync(path.join(DIST, f), "utf8").includes(`uzu-shokudo/${slug}`));
+  check(`25. 生成・noindex・どこからもリンクなし [${t.path}]`, th.length > 0 && noindex && linked.length === 0,
+    `${th.length} bytes noindex=${noindex} リンク元=${linked.join(",") || "なし"}`);
+
+  // 口コミはクーポンの条件ではない、の一文（Google の規約）と、口コミの飛び先が同じ店（stores.json の place id）であること
+  const s = stores.find((x) => x.id === t.storeId);
+  const placeId = ((s?.mapUrl || "").match(/[?&]query_place_id=([^&]+)/) || [])[1];
+  const review = (th.match(/<section class="review">[\s\S]*?<\/section>/) || [])[0] || "";
+  const sentence = review.includes("<p>No review is needed to use the coupon.</p>");
+  const reviewUrl = !!placeId && review.includes(`href="https://search.google.com/local/writereview?placeid=${placeId}"`);
+  check(`26. 口コミの一文・口コミの飛び先 [${t.path}]`, sentence && reviewUrl, `一文=${sentence} 飛び先の店一致=${reviewUrl}`);
+}
+
 // git 追跡＋ステージング対象
 function gitList(cmd) { try { return execSync(cmd, { cwd: ROOT }).toString().split("\n").filter(Boolean); } catch { return null; } }
 const gitTracked = gitList("git ls-files");
