@@ -5,12 +5,17 @@
   "thanks": "Thank you for visiting Uzu Shokudo.",
   "coupon": {
     "heading": "Coupon for your next visit",
+    "validFrom": { "en": "Valid from your next visit.", "ja": "次回のご来店から使えます" },
     "offer": { "en": "A small dish on the house on your next visit.", "ja": "（特典の内容は調整中）" },
     "terms": [
       { "en": "One use per group", "ja": "1組1回" },
       { "en": "Dine-in only", "ja": "店内飲食のみ" },
-      { "en": "Show this screen to our staff before you order", "ja": "注文の前にこの画面をスタッフに見せる" }
+      { "en": "Show your card or this screen to our staff before you order", "ja": "注文の前に、カードまたはこの画面をスタッフに見せる" }
     ],
+    "nextVisit": {
+      "en": "On your next visit, bring your card or scan its QR code again and show this screen to our staff.",
+      "ja": "次回は、カードをお持ちいただくか、カードのQRをもう一度読み取ってこの画面をお見せください"
+    },
     "validDays": 7,
     "noStorage": {
       "en": "Valid for 7 days from your first visit. Please show this screen to our staff.",
