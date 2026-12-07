@@ -30,6 +30,13 @@
     "confirmYes": { "en": "Yes, mark as used", "ja": "はい" },
     "confirmNo": { "en": "Cancel", "ja": "やめる" }
   },
+  "reserve": {
+    "heading": "Book your next visit",
+    "text": { "en": "Reserve a table in your language on Google.", "ja": "Googleの予約ページ（お使いの言語で表示されます）" },
+    "button": "Reserve a table",
+    "url": "https://www.google.com/maps/reserve/dine?c=AAwmnDM-DEk",
+    "walkIn": { "en": "Walk-ins are welcome too.", "ja": "ご予約なしでもお気軽にどうぞ" }
+  },
   "review": {
     "heading": "Share your experience",
     "text": "If you have a moment, we would love to read your honest review on Google.",
