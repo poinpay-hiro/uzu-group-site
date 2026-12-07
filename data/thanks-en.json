@@ -32,9 +32,9 @@
   },
   "reserve": {
     "heading": "Book your next visit",
-    "text": { "en": "Reserve a table in your language on Google.", "ja": "Googleの予約ページ（お使いの言語で表示されます）" },
+    "text": { "en": "Reserve a table on Google.", "ja": "Googleの予約ページ" },
     "button": "Reserve a table",
-    "url": "https://www.google.com/maps/reserve/dine?c=AAwmnDM-DEk",
+    "url": "https://www.google.com/maps/reserve/dine?c=AAwmnDM-DEk&hl=en",
     "walkIn": { "en": "Walk-ins are welcome too.", "ja": "ご予約なしでもお気軽にどうぞ" }
   },
   "review": {
