@@ -56,6 +56,12 @@
 - **`git add -A` 禁止。** 対象ファイルを明示してコミット。秘密情報・`*.pdf`・`dist/`・`node_modules/`・`.claude/` はコミットしない。
 - `main` へ push すると Vercel が自動デプロイ（接続後）。
 - 順序は **verify全PASS → report → 司令塔検分 → フルSHA承認宣言 → `bash scripts/approve-push.sh <フルSHA>`**。承認宣言の前に `.review-approved` を書かない。
+- **push の引き金は、フルSHAとブランチ名を明記した承認宣言のみ**（2026-12-07 オーナー裁定・azuma-terrace 共通。経緯は azuma-terrace CLAUDE.md §7 教訓8）:
+  1. ブランチへの push も `main` への push と同じ手順にする。例外は設けない。
+  2. Code はオーナーに push の可否を直接尋ねない。選択式・はい/いいえ形式の承認依頼も出さない。
+  3. push したい状態になったら `ops_reports` に報告して止まる。報告にはリポジトリ名・ブランチ名・フルSHA・差分の要約・検品結果を書く。
+  4. 承認宣言は司令塔が作り、オーナーが貼る。それ以外の文面は承認として扱わない。
+  5. `approve-push.sh` は `main` 専用。ブランチは、承認宣言を受けた場合に限り、宣言のSHAと手元のSHAの一致を確かめたうえで、`.review-approved` に承認SHAを書き、関所（hook）を通して該当ブランチを1回だけ `git push` してよい。承認宣言なしでは使わない。`main` には使わない。
 - 手動の `git push` は PreToolUse hook（`scripts/hooks/pre-push-gate.sh`）でブロックし、push 成功で通行証を失効（`scripts/hooks/post-push-cleanup.sh`）。**hooks の登録は `.claude/settings.local.json`（AI は編集しない。司令塔が完成形を作りオーナーが貼る）**。`scripts/approve-push.sh`・`scripts/hooks/*`・`scripts/verify.mjs` は安全装置。変更・弱化は事前承認必須。
 - push が失敗したら azuma-terrace CLAUDE.md §7 教訓1（HTTP 400）・教訓5（認証エラー）。教訓1の `http.postBuffer`・`http.version` はこのリポジトリにもローカル設定済み。
 
