@@ -1,0 +1,40 @@
+{
+  "path": "en/uzu-shokudo/thanks",
+  "storeId": "uzu-shokudo",
+  "title": "Thank you | Uzu Shokudo",
+  "thanks": "Thank you for visiting Uzu Shokudo.",
+  "coupon": {
+    "heading": "Coupon for your next visit",
+    "validFrom": { "en": "Valid from your next visit.", "ja": "次回のご来店から使えます" },
+    "offer": { "en": "One free drink per guest: draft beer or soft drink.", "ja": "生ビールまたはソフトドリンクを、お一人1杯サービス" },
+    "terms": [
+      { "en": "One use per group (one drink for each guest)", "ja": "1組1回（お一人1杯）" },
+      { "en": "Dine-in only", "ja": "店内飲食のみ" },
+      { "en": "Show your card or this screen to our staff before you order", "ja": "注文の前に、カードまたはこの画面をスタッフに見せる" },
+      { "en": "Beer is for guests aged 20 or over", "ja": "ビールは20歳以上の方のみ" }
+    ],
+    "nextVisit": {
+      "en": "On your next visit, bring your card or scan its QR code again and show this screen to our staff.",
+      "ja": "次回は、カードをお持ちいただくか、カードのQRをもう一度読み取ってこの画面をお見せください"
+    },
+    "validDays": 7,
+    "noStorage": {
+      "en": "Valid for 7 days from your first visit. Please show your card or this screen to our staff.",
+      "ja": "初回のご来店から7日間有効です。カードまたはこの画面をスタッフにお見せください"
+    },
+    "used": { "en": "This coupon has been used. Thank you!", "ja": "使用済み" },
+    "expired": { "en": "This coupon has expired.", "ja": "期限切れ" },
+    "staffLabel": { "en": "Staff only", "ja": "スタッフが押します" },
+    "useButton": { "en": "Mark as used", "ja": "使用済みにする" },
+    "confirm": { "en": "Mark this coupon as used? This cannot be undone.", "ja": "使用済みにしますか？ 元に戻せません。" },
+    "confirmYes": { "en": "Yes, mark as used", "ja": "はい" },
+    "confirmNo": { "en": "Cancel", "ja": "やめる" }
+  },
+  "review": {
+    "heading": "Share your experience",
+    "text": "If you have a moment, we would love to read your honest review on Google.",
+    "notRequired": "No review is needed to use the coupon.",
+    "button": "Write a review on Google",
+    "url": "https://search.google.com/local/writereview?placeid=ChIJo7DLaJGJGGARmOR5xWC84b4"
+  }
+}

@@ -18,7 +18,7 @@
 ## 1. 自動検品ループ
 
 - `npm run verify`（= `node build.js && node scripts/verify.mjs`）。判定は PASS / FAIL / WARN。1つでも FAIL なら終了コード1。WARN は push を止めないが report に載せる。
-- 検品項目（~~全15項目・2026-11-25 時点~~ → 全24項目・2026-11-26 ops id=49 で英語ページの 16〜24 を追加。11 は全ページ対象に拡大）:
+- 検品項目（~~全15項目・2026-11-25 時点~~ → ~~全24項目~~・2026-11-26 ops id=49 で英語ページの 16〜24 を追加。11 は全ページ対象に拡大 → 全26項目・2026-12-07 オーナー裁定で「来店ありがとう」ページの 25〜26 を追加）:
   1. `dist/index.html` が生成されている
   2. `<title>` が `site.json` の title と一致
   3. meta description が非空
@@ -43,6 +43,8 @@
   22. 英語ページの JSON-LD（Restaurant・事実のみ・電話 +81・営業時間が `openingHours` と一致）
   23. azuma-terrace 側の広告LPと文言・営業時間・電話・住所・道順URL・画像が一致（`../azuma-terrace` を読むだけ。無い環境では WARN）
   24. `sitemap.xml`（トップ＋英語ページ）と `robots.txt`（Sitemap 行あり・全拒否なし）
+  25. 「来店ありがとう」ページ（`data/thanks-en.json`・店内QR用）が生成され、noindex があり、ほかのページ・sitemap からリンクされていない
+  26. 同ページの口コミ欄に「No review is needed to use the coupon.」があり、口コミの飛び先が `stores.json` の店と一致
 - **サイトに変更を加えたら必ず verify を実行。FAIL は自分で直して全PASSまで自走（上限10回）。** docs（`*.md`）だけの変更は省略可（迷ったら実行）。
 - **verify.mjs を変える場合は理由を報告に明記。検品を弱める変更（項目削除・条件緩和）は事前承認必須。**
 

@@ -11,6 +11,7 @@ const ASSETS = path.join(ROOT, "assets");
 const DIST = path.join(ROOT, "dist");
 
 const H = require("./lib/hours");
+const { thanksPage } = require("./lib/thanks");
 
 const readJSON = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), "utf8"));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -330,6 +331,13 @@ for (const p of pagesEn) {
   fs.mkdirSync(path.dirname(path.join(DIST, p.file)), { recursive: true });
   fs.writeFileSync(path.join(DIST, p.file), pageEn(p));
 }
+// うず食堂「来店ありがとう」ページ（店内QR用・noindex。sitemap に載せず、どこからもリンクしない）
+const thanks = readJSON("thanks-en.json");
+const thanksBase = enPageOf(thanks.storeId);
+if (!thanksBase) fail(`thanks-en.json の storeId に英語ページがありません: ${thanks.storeId}`);
+const thanksFile = path.join(DIST, `${thanks.path}.html`);
+fs.mkdirSync(path.dirname(thanksFile), { recursive: true });
+fs.writeFileSync(thanksFile, thanksPage(thanks, thanksBase.store, thanksBase.directionsUrl, esc));
 // sitemap.xml（トップ＋英語ページ）と robots.txt（全許可＋sitemap の場所）
 const urls = [`${site.baseUrl}/`, ...pagesEn.map((p) => p.url)];
 fs.writeFileSync(path.join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
