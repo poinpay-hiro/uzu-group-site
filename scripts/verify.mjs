@@ -243,6 +243,32 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
   check(`26. 口コミの一文・口コミの飛び先 [${t.path}]`, sentence && reviewUrl, `一文=${sentence} 飛び先の店一致=${reviewUrl}`);
 }
 
+// ============ 27〜28. うず食堂の英語ページの値段入りメニュー（data/menu-en.json・2026-12-09 オーナー決定で追加。検品の強化のみ）============
+{
+  const m = readJSON("menu-en.json");
+  const file = path.join(DIST, `${m.path}.html`);
+  const en = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const sec = (en.match(/<section class="menu">[\s\S]*?<\/section>/) || [])[0] || "";
+  const yen = (n) => `¥${n.toLocaleString("en-US")}`;
+  const items = m.sections.flatMap((s) => s.items).filter((it) => it.name);
+  const priced = (it) => sec.includes(`${yen(it.price)} <small>(${yen(it.priceExTax)} before tax)</small>`);
+  const missing = items.filter((it) => !sec.includes(`<b>${escHtml(it.name)}</b>`) || !priced(it)).map((it) => it.name);
+  const taxOk = m.sections.flatMap((s) => s.items).every((it) => it.price === Math.floor((it.priceExTax * 11) / 10));
+  // 依頼で名指しされた品と値段（データを書き換えても、この2品が消えたら気づけるように固定で見る）
+  const fixed = ["Wagyu Steak Rice Bowl", "¥2,728", "Katsu Curry", "¥1,848"].every((x) => sec.includes(x));
+  const head = /<h2 id="menu">/.test(sec) && sec.includes(escHtml(m.taxNote)) && sec.includes(escHtml(m.closingNote));
+  check(`27. メニュー区画(id=menu)・${items.length}品の英語名と税込・税抜の値段 [${m.path}]`, en.length > 0 && head && items.length === 22 && missing.length === 0 && taxOk && fixed,
+    `区画=${head} 品数=${items.length} 欠け=${missing.join(",") || "なし"} 税計算=${taxOk} 名指し2品=${fixed}`);
+
+  // 写真: データの写真（重複を除く）が全部あり、区画の img が全部実在・英語名の alt・遅延読み込み
+  const files = [...new Set(items.filter((it) => it.image).map((it) => it.image))];
+  const imgs = [...sec.matchAll(/<img [^>]*>/g)].map((x) => x[0]);
+  const bad = imgs.filter((t) => { const src = (t.match(/src="([^"]+)"/) || [])[1] || ""; return !fs.existsSync(path.join(DIST, src.replace(/^\//, ""))) || !/ loading="lazy"/.test(t) || !items.some((it) => t.includes(`alt="${escHtml(it.name)}"`)); });
+  const used = files.filter((f) => imgs.some((t) => t.includes(`/${m.imageDir}/${f}"`)));
+  check(`28. メニューの写真${files.length}枚の実在・alt・遅延読み込み [${m.path}]`, files.length === 14 && used.length === files.length && imgs.length === items.filter((it) => it.image).length && bad.length === 0,
+    `写真=${files.length}枚 表示=${imgs.length}か所 不備=${bad.length}`);
+}
+
 // git 追跡＋ステージング対象
 function gitList(cmd) { try { return execSync(cmd, { cwd: ROOT }).toString().split("\n").filter(Boolean); } catch { return null; } }
 const gitTracked = gitList("git ls-files");

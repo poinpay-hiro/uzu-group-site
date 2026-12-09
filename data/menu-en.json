@@ -1,0 +1,53 @@
+{
+  "path": "en/uzu-shokudo",
+  "storeId": "uzu-shokudo",
+  "imageDir": "menu",
+  "title": "Menu",
+  "taxNote": "Prices include 10% tax.",
+  "closingNote": "This is a selection. The full menu is on the tablet at your table (English available).",
+  "sections": [
+    {
+      "title": "Mains", "ja": "食事",
+      "items": [
+        { "name": "Wagyu Steak Rice Bowl", "ja": "和牛ステーキ丼", "price": 2728, "priceExTax": 2480, "desc": "Sliced rare wagyu beef steak over rice.", "image": "steak_bowl.jpg" },
+        { "name": "Steak Rice Bowl", "ja": "ステーキ丼", "price": 1320, "priceExTax": 1200, "desc": "Sliced rare beef steak over rice.", "image": "steak_bowl.jpg" },
+        { "note": "Egg yolk topping", "price": 55, "priceExTax": 50 },
+        { "name": "Chicken Nanban", "ja": "チキン南蛮", "price": 638, "priceExTax": 580, "desc": "Fried chicken with sweet vinegar glaze and tartar sauce.", "image": "chicken_nanban.jpg" },
+        { "name": "Hamburg Steak with Grated Daikon", "ja": "和風おろしハンバーグ", "price": 1188, "priceExTax": 1080, "desc": "Japanese-style beef patty with grated radish and ponzu.", "image": "oroshi_hamburg.jpg" },
+        { "name": "Cheese Mountain Hamburg Steak", "ja": "鬼チーズバーグ", "price": 1298, "priceExTax": 1180, "desc": "Beef patty under a mountain of grated cheese.", "image": "cheese_hamburg.jpg" },
+        { "name": "Pork Cutlet Curry (Katsu Curry)", "ja": "カツカレー", "price": 1848, "priceExTax": 1680, "desc": "Japanese curry with a crispy pork cutlet." },
+        { "name": "Tonkotsu Ramen", "ja": "家系とんこつラーメン", "price": 1023, "priceExTax": 930, "desc": "Rich pork-bone and soy sauce ramen." }
+      ]
+    },
+    {
+      "title": "Sushi", "ja": "寿司", "sub": "by the piece",
+      "items": [
+        { "name": "Tuna Trio", "ja": "まぐろづくし", "price": 548, "priceExTax": 499, "desc": "Fatty tuna, lean tuna and minced tuna.", "image": "tuna_trio.jpg" },
+        { "name": "Salmon", "ja": "サーモン", "price": 132, "priceExTax": 120, "image": "salmon.jpg" },
+        { "name": "Bluefin Tuna, Lean (Akami)", "ja": "本鮪赤身", "price": 187, "priceExTax": 170, "image": "akami.jpg" },
+        { "name": "Bluefin Tuna, Medium Fatty (Chutoro)", "ja": "本鮪中トロ", "price": 297, "priceExTax": 270, "image": "chutoro.jpg" },
+        { "name": "Steamed Shrimp", "ja": "蒸しエビ", "price": 132, "priceExTax": 120, "image": "shrimp.jpg" },
+        { "name": "Minced Tuna Gunkan (Negitoro)", "ja": "ネギトロ軍艦", "price": 88, "priceExTax": 80, "image": "negitoro.jpg" }
+      ]
+    },
+    {
+      "title": "To Share", "ja": "一品料理",
+      "items": [
+        { "name": "Roast Beef", "ja": "ローストビーフ", "price": 968, "priceExTax": 880, "desc": "Thin-sliced roast beef with green onion.", "image": "roast_beef.jpg" },
+        { "name": "Fried Chicken, Scallion & Salt", "ja": "ねぎ塩唐揚げ", "price": 638, "priceExTax": 580, "desc": "Karaage topped with green onion salt sauce.", "image": "negishio_karaage.jpg" },
+        { "name": "Smoked Potato Salad", "ja": "燻製ポテトサラダ", "price": 418, "priceExTax": 380, "desc": "House-made, lightly smoked.", "image": "potato_salad.jpg" },
+        { "name": "French Fries, Butter Soy Sauce", "ja": "ポテトフライ バター醤油", "price": 506, "priceExTax": 460, "desc": "Crispy fries with butter and soy sauce.", "image": "fries.jpg" },
+        { "name": "Grilled Chicken Hot Plate", "ja": "やきとり鉄板盛り", "price": 913, "priceExTax": 830, "desc": "Yakitori-style grilled chicken on a sizzling plate." }
+      ]
+    },
+    {
+      "title": "Drinks", "ja": "ドリンク",
+      "items": [
+        { "name": "Draft Beer", "ja": "生ビール", "price": 528, "priceExTax": 480 },
+        { "name": "Draft Beer, Large Mug", "ja": "大ジョッキ生ビール", "price": 1001, "priceExTax": 910 },
+        { "name": "Sake \"Hakkaisan\"", "ja": "八海山", "price": 638, "priceExTax": 580 },
+        { "name": "Ginger Ale", "ja": "ジンジャーエール", "price": 286, "priceExTax": 260 }
+      ]
+    }
+  ]
+}
