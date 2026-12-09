@@ -154,7 +154,8 @@ const menuEn = (() => {
 })();
 const yen = (n) => `¥${n.toLocaleString("en-US")}`;
 function menuHtml(m) {
-  const priceHtml = (o) => `<span class="mp">${yen(o.price)} <small>(${yen(o.priceExTax)} before tax)</small></span>`;
+  // 税抜を大きく、税込を同じ行に小さく添える（店内のタブレット・紙のメニューは税抜。税込は総額表示としてはっきり読める大きさ・濃さにする＝オーナー訂正 2026-12-09）
+  const priceHtml = (o) => `<span class="mp">${yen(o.priceExTax)} <small class="inc">(${yen(o.price)} incl. tax)</small></span>`;
   const item = (it) => it.note
     ? `<li class="mnote">${esc(it.note)} +${priceHtml(it)}</li>`
     : `<li class="mi${it.img ? "" : " noimg"}">${it.img ? `<img src="${esc(it.img.src)}" width="${it.img.width}" height="${it.img.height}" alt="${esc(it.name)}" loading="lazy">` : ""}<div><b>${esc(it.name)}</b> <span class="ja" lang="ja" translate="no">${esc(it.ja || "")}</span>${it.desc ? `<span class="md">${esc(it.desc)}</span>` : ""}${priceHtml(it)}</div></li>`;
@@ -240,8 +241,8 @@ figcaption span{display:block;font-size:.82rem;color:#5c544b}
 .menu .mi img{flex:0 0 84px;width:84px;height:84px;border-radius:8px;object-fit:cover;background:#eee6da}
 .menu .mi div{min-width:0;flex:1}
 .menu .md{display:block;font-size:.88rem;color:#5c544b;line-height:1.4;margin-top:2px}
-.menu .mp{display:block;font-weight:700;margin-top:3px}
-.menu .mp small{white-space:nowrap}
+.menu .mp{display:block;font-weight:700;margin-top:3px;white-space:nowrap}
+.menu .mp .inc{font-size:.8125rem;font-weight:400;color:#2a2622}
 .menu .mnote{padding:8px 0 8px 12px;border-bottom:1px solid #e4ddd2;font-size:.92rem;color:#5c544b}
 .menu .mnote .mp{display:inline;margin:0;color:#2a2622}
 .menu .more{margin:14px 0 0;font-size:.92rem;color:#5c544b}

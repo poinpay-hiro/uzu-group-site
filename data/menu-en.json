@@ -4,7 +4,7 @@
   "imageDir": "menu/sm",
   "jumpLabel": "See menu & prices",
   "title": "Menu",
-  "taxNote": "Prices include 10% tax.",
+  "taxNote": "Prices are shown before tax. The price with 10% tax is in brackets.",
   "closingNote": "This is a selection. The full menu is on the tablet at your table (English available).",
   "sections": [
     {

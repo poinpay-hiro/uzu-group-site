@@ -251,14 +251,35 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
   const sec = (en.match(/<section class="menu">[\s\S]*?<\/section>/) || [])[0] || "";
   const yen = (n) => `¥${n.toLocaleString("en-US")}`;
   const items = m.sections.flatMap((s) => s.items).filter((it) => it.name);
-  const priced = (it) => sec.includes(`${yen(it.price)} <small>(${yen(it.priceExTax)} before tax)</small>`);
+  // 値段の形（2026-12-09 オーナー訂正で入れ替え）: 税抜を大きく、税込を同じ行（同じ .mp の中）に小さく「¥税抜 (¥税込 incl. tax)」
+  const priced = (it) => sec.includes(`<span class="mp">${yen(it.priceExTax)} <small class="inc">(${yen(it.price)} incl. tax)</small></span>`);
   const missing = items.filter((it) => !sec.includes(`<b>${escHtml(it.name)}</b>`) || !priced(it)).map((it) => it.name);
   const taxOk = m.sections.flatMap((s) => s.items).every((it) => it.price === Math.floor((it.priceExTax * 11) / 10));
   // 依頼で名指しされた品と値段（データを書き換えても、この2品が消えたら気づけるように固定で見る）
-  const fixed = ["Wagyu Steak Rice Bowl", "¥2,728", "Katsu Curry", "¥1,848"].every((x) => sec.includes(x));
-  const head = /<h2 id="menu">/.test(sec) && sec.includes(escHtml(m.taxNote)) && sec.includes(escHtml(m.closingNote));
+  const fixed = ["Wagyu Steak Rice Bowl", "¥2,480", "¥2,728 incl. tax", "Katsu Curry", "¥1,680", "¥1,848 incl. tax"].every((x) => sec.includes(x));
+  // 先頭の1行（固定の文字で見る）と、古い表記が残っていないこと
+  const TAX_NOTE = "Prices are shown before tax. The price with 10% tax is in brackets.";
+  const oldGone = !en.includes("Prices include 10% tax.") && !en.includes("before tax)");
+  const head = /<h2 id="menu">/.test(sec) && m.taxNote === TAX_NOTE && sec.includes(`<p class="tax">${escHtml(TAX_NOTE)}</p>`) && sec.includes(escHtml(m.closingNote)) && oldGone;
   check(`27. メニュー区画(id=menu)・${items.length}品の英語名と税込・税抜の値段 [${m.path}]`, en.length > 0 && head && items.length === 22 && missing.length === 0 && taxOk && fixed,
-    `区画=${head} 品数=${items.length} 欠け=${missing.join(",") || "なし"} 税計算=${taxOk} 名指し2品=${fixed}`);
+    `区画・先頭の1行=${head} 古い表記なし=${oldGone} 品数=${items.length} 欠け=${missing.join(",") || "なし"} 税計算=${taxOk} 名指し2品=${fixed}`);
+
+  // 31. 税込の文字が「小さいが、はっきり読める」（総額表示・2026-12-09 オーナー訂正で追加）
+  //     ページの CSS から .menu .mp .inc の文字の大きさ（12px 以上）と色（本文と同じ色、または背景との明るさの比 7:1 以上）、
+  //     .menu .mp が折り返さない（税抜と税込を同じ行に置く）ことを見る。プレビューでも実際の値を測ること（報告に書く）
+  const css = (en.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || "";
+  const rule = (sel) => { const r = css.match(new RegExp(`(?:^|\\n|\\})${sel.replace(/[.]/g, "\\.")}\\{([^}]*)\\}`)); return r ? r[1] : ""; };
+  const decl = (body, k) => (body.match(new RegExp(`(?:^|;)${k}:([^;]+)`)) || [])[1]?.trim() || "";
+  const inc = rule(".menu .mp .inc"), mp = rule(".menu .mp"), bodyCss = rule("body");
+  const fs0 = decl(inc, "font-size"), px = /rem$/.test(fs0) ? parseFloat(fs0) * 16 : /px$/.test(fs0) ? parseFloat(fs0) : NaN;
+  const hex = (c) => { const h = (c || "").replace("#", ""); const f = h.length === 3 ? [...h].map((x) => x + x).join("") : h; return /^[0-9a-f]{6}$/i.test(f) ? [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)) : null; };
+  const lum = (rgb) => { const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const incColor = hex(decl(inc, "color")), textColor = hex(decl(bodyCss, "color")), bg = hex(decl(bodyCss, "background"));
+  const ratio = incColor && bg ? (Math.max(lum(incColor), lum(bg)) + 0.05) / (Math.min(lum(incColor), lum(bg)) + 0.05) : 0;
+  const sameAsText = !!incColor && !!textColor && incColor.join() === textColor.join();
+  const oneLine = /(?:^|;)white-space:nowrap/.test(mp);
+  check(`31. 税込の文字の大きさ・色・同じ行 [${m.path}]`, px >= 12 && (sameAsText || ratio >= 7) && oneLine,
+    `大きさ=${px}px 色=${decl(inc, "color") || "無し"}(本文と同じ=${sameAsText} 背景との比=${ratio.toFixed(1)}:1) 同じ行=${oneLine}`);
 
   // 写真: データの写真（重複を除く）が全部あり、区画の img が全部実在・英語名の alt・遅延読み込み
   const files = [...new Set(items.filter((it) => it.image).map((it) => it.image))];
