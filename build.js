@@ -127,12 +127,12 @@ const enPageOf = (storeId) => pagesEn.find((p) => p.storeId === storeId);
 
 // ---- 英語ページの値段入りメニュー（data/menu-en.json・オーナー決定 2026-12-09）----
 // 値段はこのファイルだけ直せば変わる。税込は税抜×1.1 の切り捨てと一致しなければ build を止める（打ち間違い防止）。
-// 写真は assets/stores/<店ID>/menu/。写真の無い品は枠を空けず文字だけ。
+// 写真は assets/stores/<店ID>/menu/（元の500px・撮影情報なし）と menu/sm/（表示用 252px＝表示84pxの3倍・撮影情報なし）。表示は imageDir の方。写真の無い品は枠を空けず文字だけ。
 const menuEn = (() => {
   const m = readJSON("menu-en.json"), where = "menu-en.json";
   const page = pagesEn.find((p) => p.path === m.path);
   if (!page || page.storeId !== m.storeId) fail(`${where} の path・storeId が pages-en.json のページと合いません`);
-  for (const k of ["title", "taxNote", "closingNote", "imageDir"]) if (!m[k]) fail(`${where} の ${k} が空です`);
+  for (const k of ["title", "taxNote", "closingNote", "imageDir", "jumpLabel"]) if (!m[k]) fail(`${where} の ${k} が空です`);
   if (!Array.isArray(m.sections) || !m.sections.length) fail(`${where} の sections は空でない配列`);
   const price = (o, at) => {
     if (!Number.isInteger(o.price) || !Number.isInteger(o.priceExTax) || o.price !== Math.floor((o.priceExTax * 11) / 10)) fail(`${where} ${at}: 税込 ${o.price} が税抜 ${o.priceExTax} の10%込み（切り捨て）と合いません`);
@@ -230,6 +230,7 @@ figcaption span{display:block;font-size:.82rem;color:#5c544b}
 .find figcaption{font-size:.82rem;color:#5c544b}
 .find p{margin:0 0 8px}
 .tel{font-weight:700;font-size:1.1rem;color:#1f6f43}
+.tomenu{margin:-6px 0 0}.tomenu a{display:inline-block;min-height:44px;padding:10px 0;font-weight:700;color:#1f6f43}
 .menu h3{font-size:1.05rem;margin:22px 0 4px;padding-bottom:4px;border-bottom:2px solid #2a2622}
 .menu small{font-size:.8rem;font-weight:400;color:#5c544b}
 .menu .ja{display:inline-block;font-size:.82rem;font-weight:400;color:#5c544b}
@@ -255,6 +256,7 @@ figcaption span{display:block;font-size:.82rem;color:#5c544b}
   ${p.logoImg ? `<img class="logo" src="${esc(p.logoImg.src)}" width="${p.logoImg.width}" height="${p.logoImg.height}" alt="${esc(p.name)} logo">` : ""}
   <h1>${esc(p.name)}</h1>
   <p class="tag">${esc(p.tagline)}</p>
+  ${p.path === menuEn.path ? `<p class="tomenu"><a href="#menu">${esc(menuEn.jumpLabel)}</a></p>` : ""}
   ${dirBtn("en-top")}
   <div class="grid">
     ${p.mainDishes.map((d, i) => figure(d, i === 0 ? "dish big" : "dish")).join("\n    ")}

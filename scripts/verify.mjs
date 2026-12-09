@@ -267,6 +267,27 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
   const used = files.filter((f) => imgs.some((t) => t.includes(`/${m.imageDir}/${f}"`)));
   check(`28. メニューの写真${files.length}枚の実在・alt・遅延読み込み [${m.path}]`, files.length === 14 && used.length === files.length && imgs.length === items.filter((it) => it.image).length && bad.length === 0,
     `写真=${files.length}枚 表示=${imgs.length}か所 不備=${bad.length}`);
+
+  // 29. メニュー写真（元の版・表示用の版の両方）に撮影情報が残っていない（2026-12-09 報告188への裁定で追加）
+  //     JPEG の APP1（Exif・XMP）・APP13（Photoshop/IPTC）・COM の区切りが無く、機種名・製造番号・GPS などの文字も無いこと
+  const menuRoot = path.join(ROOT, "assets", "stores", m.storeId, "menu");
+  const jpgs = fs.readdirSync(menuRoot, { recursive: true }).map(String).filter((f) => /\.jpe?g$/i.test(f));
+  const dirty = jpgs.filter((f) => {
+    const b = fs.readFileSync(path.join(menuRoot, f));
+    let i = 2;
+    while (i + 4 < b.length && b[i] === 0xff && b[i + 1] !== 0xda) {
+      if ([0xe1, 0xed, 0xfe].includes(b[i + 1])) return true;
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+    return /Exif|GPS|Canon|Nikon|Sony|FUJIFILM|Lightroom|Photoshop|SerialNumber/.test(b.subarray(0, i).toString("latin1"));
+  });
+  check(`29. メニュー写真に撮影情報が無い(機種・製造番号・撮影日・位置情報) [${m.path}]`, jpgs.length >= 14 && dirty.length === 0,
+    dirty.length ? `残り: ${dirty.join(", ")}` : `${jpgs.length}枚 すべて無し`);
+
+  // 30. ページ上部に #menu へ飛ぶリンク（文言は依頼で固定）。区画より前にあり、飛び先の id="menu" が1つだけ
+  const jump = en.indexOf('<a href="#menu">See menu &amp; prices</a>');
+  check(`30. 「See menu & prices」→ #menu のリンク [${m.path}]`, jump > 0 && jump < en.indexOf('<section class="menu">') && (en.match(/id="menu"/g) || []).length === 1,
+    `リンク=${jump > 0} 区画より上=${jump > 0 && jump < en.indexOf('<section class="menu">')}`);
 }
 
 // git 追跡＋ステージング対象

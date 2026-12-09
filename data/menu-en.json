@@ -1,7 +1,8 @@
 {
   "path": "en/uzu-shokudo",
   "storeId": "uzu-shokudo",
-  "imageDir": "menu",
+  "imageDir": "menu/sm",
+  "jumpLabel": "See menu & prices",
   "title": "Menu",
   "taxNote": "Prices include 10% tax.",
   "closingNote": "This is a selection. The full menu is on the tablet at your table (English available).",
