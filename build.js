@@ -127,7 +127,7 @@ const enPageOf = (storeId) => pagesEn.find((p) => p.storeId === storeId);
 
 // ---- 英語ページの値段入りメニュー（data/menu-en.json・オーナー決定 2026-12-09）----
 // 値段はこのファイルだけ直せば変わる。税込は税抜×1.1 の切り捨てと一致しなければ build を止める（打ち間違い防止）。
-// 写真は assets/stores/<店ID>/menu/（元の500px・撮影情報なし）と menu/sm/（表示用 252px＝表示84pxの3倍・撮影情報なし）。表示は imageDir の方。写真の無い品は枠を空けず文字だけ。
+// 写真は assets/stores/<店ID>/menu/sm/（表示用 252px＝表示84pxの3倍・撮影情報なし。作り方は scripts/menu-photos.mjs）。写真の無い品は枠を空けず文字だけ。
 const menuEn = (() => {
   const m = readJSON("menu-en.json"), where = "menu-en.json";
   const page = pagesEn.find((p) => p.path === m.path);

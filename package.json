@@ -5,6 +5,7 @@
   "description": "UZUグループ（UZU株式会社）公式サイト。データ駆動の静的1ページサイト。",
   "scripts": {
     "build": "node build.js",
-    "verify": "node build.js && node scripts/verify.mjs"
+    "verify": "node build.js && node scripts/verify.mjs",
+    "menu-photos": "node scripts/menu-photos.mjs"
   }
 }

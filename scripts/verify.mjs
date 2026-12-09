@@ -268,10 +268,14 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
   check(`28. メニューの写真${files.length}枚の実在・alt・遅延読み込み [${m.path}]`, files.length === 14 && used.length === files.length && imgs.length === items.filter((it) => it.image).length && bad.length === 0,
     `写真=${files.length}枚 表示=${imgs.length}か所 不備=${bad.length}`);
 
-  // 29. メニュー写真（元の版・表示用の版の両方）に撮影情報が残っていない（2026-12-09 報告188への裁定で追加）
+  // 29. メニュー写真に撮影情報が残っていない（2026-12-09 報告188への裁定で追加）
   //     JPEG の APP1（Exif・XMP）・APP13（Photoshop/IPTC）・COM の区切りが無く、機種名・製造番号・GPS などの文字も無いこと
+  //     （2026-12-09 後片づけで、使っていない500pxの元の版を外した。menu/ の下の写真は、データが使う表示用の版と過不足なく一致すること＝使わない写真が紛れ込んでも気づく）
   const menuRoot = path.join(ROOT, "assets", "stores", m.storeId, "menu");
-  const jpgs = fs.readdirSync(menuRoot, { recursive: true }).map(String).filter((f) => /\.jpe?g$/i.test(f));
+  const jpgs = fs.readdirSync(menuRoot, { recursive: true }).map(String).filter((f) => /\.(jpe?g|png|webp|gif)$/i.test(f));
+  const sub = path.relative(menuRoot, path.join(ROOT, "assets", "stores", m.storeId, m.imageDir));
+  const want = files.map((f) => path.join(sub, f)).sort();
+  const extra = jpgs.filter((f) => !want.includes(f)), lack = want.filter((f) => !jpgs.includes(f));
   const dirty = jpgs.filter((f) => {
     const b = fs.readFileSync(path.join(menuRoot, f));
     let i = 2;
@@ -281,8 +285,8 @@ check("1. dist/index.html 生成", html.length > 0, html ? `${html.length} bytes
     }
     return /Exif|GPS|Canon|Nikon|Sony|FUJIFILM|Lightroom|Photoshop|SerialNumber/.test(b.subarray(0, i).toString("latin1"));
   });
-  check(`29. メニュー写真に撮影情報が無い(機種・製造番号・撮影日・位置情報) [${m.path}]`, jpgs.length >= 14 && dirty.length === 0,
-    dirty.length ? `残り: ${dirty.join(", ")}` : `${jpgs.length}枚 すべて無し`);
+  check(`29. メニュー写真に撮影情報が無い(機種・製造番号・撮影日・位置情報) [${m.path}]`, files.length === 14 && extra.length === 0 && lack.length === 0 && dirty.length === 0,
+    `${jpgs.length}枚 撮影情報=${dirty.length ? "残り " + dirty.join(", ") : "すべて無し"} 使わない写真=${extra.join(", ") || "なし"} 足りない写真=${lack.join(", ") || "なし"}`);
 
   // 30. ページ上部に #menu へ飛ぶリンク（文言は依頼で固定）。区画より前にあり、飛び先の id="menu" が1つだけ
   const jump = en.indexOf('<a href="#menu">See menu &amp; prices</a>');
